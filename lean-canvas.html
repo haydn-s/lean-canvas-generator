@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Public+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
 <style>
 :root{
   --desk:#DDE4DC;
@@ -71,7 +71,10 @@ button{font:inherit;color:inherit}
 .shell{max-width:1560px;margin:0 auto;padding:18px 16px 44px}
 .bar{
   display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;
-  margin-bottom:14px;
+  position:sticky;top:0;z-index:40;
+  background:var(--desk);
+  margin:0 -16px 14px;padding:14px 16px 10px;
+  box-shadow:0 6px 12px -10px var(--shadow);
 }
 .mark{
   font-family:"Bricolage Grotesque",Georgia,serif;
@@ -184,17 +187,24 @@ body.guiding .guide{display:flex}
 .item:hover{background:var(--paper-sub)}
 .sub .item:hover{background:#EDEADE}
 .item.drag{opacity:.4}
+.item.drop-before{box-shadow:inset 0 2px 0 var(--amber)}
+.item.drop-after{box-shadow:inset 0 -2px 0 var(--amber)}
 .dot{
-  flex:none;width:16px;height:20px;display:grid;place-items:center;cursor:grab;
+  flex:none;width:18px;height:21px;display:grid;place-items:center;cursor:grab;
   color:var(--ink-soft);font-size:15px;line-height:1;user-select:none;
+  border:0;background:none;padding:0;border-radius:4px;font-family:inherit;
 }
+.dot:hover{background:var(--rule);color:var(--ink)}
 .dot:active{cursor:grabbing}
 .item textarea{
   flex:1 1 auto;border:0;background:transparent;resize:none;overflow:hidden;
   font:inherit;font-size:13px;line-height:1.38;color:var(--ink);
   padding:2px 2px;margin:0;min-height:20px;border-radius:4px;
+  overflow-wrap:anywhere;
 }
 .item textarea:focus{outline:0;background:#fff;box-shadow:0 0 0 2px var(--focus)}
+/* A plain-text copy of each point, for printing only — see @media print */
+.ptext{display:none}
 .kill{
   flex:none;border:0;background:none;cursor:pointer;color:var(--ink-soft);
   font-size:14px;line-height:1;padding:3px 4px;border-radius:4px;opacity:0;
@@ -213,8 +223,33 @@ body.guiding .guide{display:flex}
   position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
   background:var(--chrome-ink);color:var(--desk);padding:9px 16px;border-radius:8px;
   font-size:13.5px;box-shadow:0 10px 26px var(--shadow);z-index:60;max-width:90vw;
+  display:flex;align-items:center;gap:12px;
 }
 .toast[hidden]{display:none}
+.toast button{
+  background:none;border:1px solid currentColor;border-radius:5px;color:inherit;
+  padding:2px 9px;font-size:12.5px;cursor:pointer;flex:none;
+}
+
+/* ---------- move menu (click a bullet) ---------- */
+.movemenu{
+  position:fixed;z-index:70;min-width:210px;max-height:66vh;overflow:auto;
+  background:var(--chrome-btn);border:1px solid var(--chrome-btn-edge);
+  border-radius:9px;box-shadow:0 14px 34px var(--shadow);padding:5px;
+}
+.movemenu button{
+  display:block;width:100%;text-align:left;background:none;border:0;
+  padding:7px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--chrome-ink);
+}
+.movemenu button:hover:not(:disabled){background:var(--desk-deep)}
+.movemenu button:disabled{opacity:.35;cursor:default}
+.movemenu button.nest{padding-left:24px;color:var(--chrome-dim)}
+.movemenu button b{color:var(--amber);font-weight:700;margin-right:6px}
+.movemenu hr{border:0;border-top:1px solid var(--chrome-btn-edge);margin:5px 2px}
+.movemenu .mlabel{
+  padding:6px 10px 3px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--chrome-dim);
+}
 
 @media (max-width:900px){
   .grid{display:flex;flex-direction:column;border-width:1px}
@@ -224,8 +259,84 @@ body.guiding .guide{display:flex}
   .b-channels{order:5}.b-revenue{order:6}.b-costs{order:7}.b-metrics{order:8}.b-advantage{order:9}
   .sheet{padding:14px 12px}
   .shell{padding:12px 10px 40px}
+  /* The sticky bar is worth its space only if it stays small: the tagline goes
+     and the buttons settle onto two rows instead of three. */
+  .bar{margin:0 -10px 10px;padding:10px 10px 8px;gap:8px}
+  .mark{font-size:17px;margin-right:0}
+  .mark span{display:none}
+  .btn{padding:6px 10px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- print / save as PDF ---------- */
+/* One landscape page, chrome stripped, grid re-asserted so a canvas built on a
+   phone still prints as the full nine boxes. */
+@page{ size:landscape; margin:0.4in }
+@media print{
+  /* The dark-mode rules above are more specific than a bare :root, so matching
+     their selectors is what makes these win. Paper is always paper. */
+  :root, :root:not([data-theme="light"]), :root[data-theme="dark"]{
+    --paper:#FFFFFF; --paper-sub:#F5F3EA; --rule:#C9C6B8;
+    --ink:#1A211F; --ink-soft:#6E766F; --amber:#B0700A;
+    --chrome-ink:#1A211F; --chrome-dim:#6E766F;
+    color-scheme:light;
+  }
+  *{ -webkit-print-color-adjust:exact; print-color-adjust:exact }
+  html,body{ background:#fff!important; background-image:none!important; color:var(--ink) }
+  .bar,.tabs,.guide,.foot,.toast,.movemenu,.menu,.add,.kill,.dot{ display:none!important }
+  .shell{ max-width:none;margin:0;padding:0 }
+  .sheet{ box-shadow:none;border-radius:0;padding:0;background:#fff }
+  .sheet-head{ margin-bottom:8pt }
+  .sheet-title{ font-size:17pt;padding:0;margin:0;background:none!important }
+  .sheet-meta{ display:none }
+
+  /* guide mode must never dim or outline the printed sheet */
+  .block.dim{ opacity:1!important }
+  .block.spot{ box-shadow:none!important }
+
+  .grid{
+    display:grid!important;
+    grid-template-columns:repeat(10,1fr)!important;
+    grid-template-rows:2.55in 2.55in 1.6in!important;
+    gap:0;background:var(--rule);border:1px solid var(--rule);
+  }
+  .block{ min-height:0!important;break-inside:avoid;border:0.5px solid var(--rule) }
+  .b-problem{grid-column:1/3;grid-row:1/3}
+  .b-solution{grid-column:3/5;grid-row:1/2}
+  .b-metrics{grid-column:3/5;grid-row:2/3}
+  .b-uvp{grid-column:5/7;grid-row:1/3}
+  .b-advantage{grid-column:7/9;grid-row:1/2}
+  .b-channels{grid-column:7/9;grid-row:2/3}
+  .b-segments{grid-column:9/11;grid-row:1/3}
+  .b-costs{grid-column:1/6;grid-row:3/4}
+  .b-revenue{grid-column:6/11;grid-row:3/4}
+  .sub{ max-height:38%!important }
+
+  .bhead{ padding:6pt 7pt 2pt }
+  .bnum{ font-size:8pt }
+  .btitle{ font-size:8.5pt }
+  .sub .btitle{ font-size:7.5pt }
+  .bhint{ font-size:6.5pt;padding:0 7pt 3pt }
+  .blist{ overflow:hidden;padding:0 7pt 5pt }
+  .item{ padding:0;break-inside:avoid }
+  /* A textarea is only as tall as the inline height grow() gave it, and that
+     was measured at screen font size in a screen-width box — printing it
+     dropped whatever didn't fit. The plain-text twin flows instead, so it is
+     always exactly as tall as its content needs. --pfs is set by fitPrint()
+     when a box holds more than its printed height. */
+  .item textarea{ display:none }
+  .ptext{
+    display:block;flex:1 1 auto;min-width:0;
+    font-size:var(--pfs,8pt);line-height:1.32;color:var(--ink);
+    white-space:pre-wrap;overflow-wrap:anywhere;
+  }
+  .item:has(.ptext:empty){ display:none }
+  /* the twin carries no bullet of its own */
+  .item::before{
+    content:"\2014";color:var(--ink-soft);font-size:var(--pfs,8pt);line-height:1.32;
+    flex:none;padding-right:4pt;
+  }
+}
 </style>
 </head>
 <body>
@@ -235,12 +346,17 @@ body.guiding .guide{display:flex}
     <div class="mark">Lean Canvas <span>one page, nine boxes, nine guesses</span></div>
     <div class="spacer"></div>
     <button class="btn" id="guideBtn" aria-pressed="false">Guide me</button>
+    <button class="btn quiet" id="exampleBtn">Example</button>
     <button class="btn quiet" id="importBtn">Import</button>
     <div class="menu-wrap">
       <button class="btn" id="exportBtn" aria-expanded="false">Export</button>
       <div class="menu" id="exportMenu" hidden>
         <button data-x="pptx">PowerPoint slide<small>One 16:9 slide, editable shapes</small></button>
+        <button data-x="print">Print / Save as PDF<small>One landscape page</small></button>
+        <hr>
         <button data-x="png">Image<small>2400 × 1350 PNG</small></button>
+        <button data-x="png2">Image, large<small>4800 × 2700 PNG, for posters</small></button>
+        <button data-x="svg">Vector image<small>SVG, scales to any size</small></button>
         <hr>
         <button data-x="json">Canvas file<small>JSON of every canvas, to re-import</small></button>
         <button data-x="clip">Copy as text<small>Plain outline to the clipboard</small></button>
@@ -311,6 +427,67 @@ const STEPS = [
   {n:9, keys:["advantage"],              name:"Unfair advantage",         why:"Leave it blank until it's real."}
 ];
 
+/* A worked example. Nine empty boxes is the intimidating part of the exercise;
+   one filled canvas to read, argue with, and then delete gets a class moving
+   faster than a blank grid does. The unfair advantage is deliberately empty —
+   that is step 9's own advice. */
+const EXAMPLE = {
+  name:"Example — campus bike repair",
+  blocks:{
+    problem:[
+      "Broken bikes sit at the rack for weeks — the nearest shop is a 25-minute bus ride each way",
+      "A basic tune-up runs $75 and takes three days",
+      "First-years arrive with bikes that were never assembled properly"
+    ],
+    alternatives:[
+      "The bike shop across town",
+      "A YouTube video and a borrowed multi-tool",
+      "Giving up and walking"
+    ],
+    segments:["Undergraduates living on campus who use a bike to get to class"],
+    adopters:["First-years in the three dorms farthest from the main quad"],
+    uvp:["Your bike fixed outside your dorm, between classes, for less than the trip across town would cost you"],
+    concept:["Doorstep oil change, for bikes"],
+    solution:[
+      "A repair stand outside each dorm on a fixed weekly schedule",
+      "Text a photo, get a quote before anyone touches the bike",
+      "Flat $25 tune-up, parts at cost plus 20%"
+    ],
+    channels:[
+      "A table at first-year move-in",
+      "Dorm GroupMe and RA newsletters",
+      "A small sticker on every bike we fix"
+    ],
+    revenue:[
+      "$25 flat tune-up",
+      "Parts at cost plus 20%",
+      "$60 semester membership — unlimited adjustments"
+    ],
+    costs:[
+      "Tools and a folding stand, about $400 up front",
+      "Parts inventory",
+      "Two student mechanics at $15/hour"
+    ],
+    metrics:[
+      "Bikes serviced per stand-hour",
+      "Share of customers who come back within the semester"
+    ],
+    advantage:[]
+  }
+};
+
+function loadExample(){
+  snapshot("loading the example");
+  const c=blankCanvas(EXAMPLE.name);
+  Object.keys(EXAMPLE.blocks).forEach(k=>{
+    c.blocks[k]=EXAMPLE.blocks[k].map(t=>({id:uid(), text:t}));
+  });
+  state.canvases.push(c);
+  state.activeId=c.id;
+  save(); render();
+  toast("Example added as a new canvas.", "Undo", undo);
+}
+
 const STORE = "leancanvas.v1";
 const uid = () => Math.random().toString(36).slice(2,9);
 
@@ -356,6 +533,28 @@ function save(){
 const active = () => state.canvases.find(c=>c.id===state.activeId) || state.canvases[0];
 const el = id => document.getElementById(id);
 
+/* ============================ undo ============================ */
+/* Structural changes snapshot the whole store before they run. Typing is left
+   to the browser's own per-field undo, so Ctrl+Z inside a textarea still walks
+   back through what you typed there. */
+
+const undoStack=[];
+
+function snapshot(label){
+  undoStack.push({label, json:JSON.stringify({activeId:state.activeId, canvases:state.canvases})});
+  if(undoStack.length>60) undoStack.shift();
+}
+
+function undo(){
+  const snap=undoStack.pop();
+  if(!snap){ toast("Nothing to undo."); return; }
+  const prev=JSON.parse(snap.json);
+  state.canvases=prev.canvases;
+  state.activeId=prev.activeId;
+  save(); render();
+  toast("Undid: "+snap.label+".");
+}
+
 /* ============================ render ============================ */
 
 function render(){
@@ -373,6 +572,7 @@ function filledCount(){
   }).length;
 }
 const nonEmpty = it => it.text.trim().length>0;
+const hasContent = c => ALL_KEYS.some(k=>(c.blocks[k]||[]).some(nonEmpty));
 
 function renderTabs(){
   const wrap = el("tabs");
@@ -392,16 +592,30 @@ function renderTabs(){
     el("title").focus(); el("title").select();
   };
   wrap.appendChild(add);
-  if(state.canvases.length>1){
-    const del=document.createElement("button");
-    del.className="tab"; del.textContent="Delete this one";
-    del.onclick=()=>{
-      if(!confirm("Delete “"+active().name+"”? This can't be undone.")) return;
+  /* With only one canvas there is nothing to delete into, so the same control
+     empties it instead. Otherwise a first canvas can only be cleared one point
+     at a time. Both paths are undoable. */
+  const last = state.canvases.length===1;
+  const wipe=document.createElement("button");
+  wipe.className="tab"; wipe.textContent = last ? "Clear this one" : "Delete this one";
+  wipe.onclick=()=>{
+    if(last){
+      if(!hasContent(active())){ toast("This canvas is already empty."); return; }
+      if(!confirm("Clear every point from “"+active().name+"”?")) return;
+      snapshot("clearing the canvas");
+      ALL_KEYS.forEach(k=>active().blocks[k]=[]);
+      save(); render();
+      toast("Canvas cleared.", "Undo", undo);
+    }else{
+      if(!confirm("Delete “"+active().name+"”?")) return;
+      snapshot("deleting a canvas");
       state.canvases = state.canvases.filter(c=>c.id!==state.activeId);
-      state.activeId = state.canvases[0].id; save(); render();
-    };
-    wrap.appendChild(del);
-  }
+      state.activeId = state.canvases[0].id;
+      save(); render();
+      toast("Canvas deleted.", "Undo", undo);
+    }
+  };
+  wrap.appendChild(wipe);
   const note=document.createElement("span");
   note.className="tab-note";
   note.textContent = state.canvases.length>1 ? "" : "Tip: one canvas per customer segment";
@@ -443,7 +657,7 @@ function headOf(def){
 
 function listOf(key){
   const list=document.createElement("div"); list.className="blist"; list.dataset.list=key;
-  active().blocks[key].forEach(item=>list.appendChild(itemNode(key,item)));
+  active().blocks[key].forEach((item,i)=>list.appendChild(itemNode(key,item,i)));
   const add=document.createElement("button");
   add.className="add"; add.type="button"; add.textContent="+ add a point";
   add.onclick=()=>addItem(key);
@@ -451,26 +665,47 @@ function listOf(key){
   return list;
 }
 
-function itemNode(key,item){
+function itemNode(key,item,index){
   const row=document.createElement("div"); row.className="item"; row.dataset.id=item.id;
 
-  const dot=document.createElement("span");
-  dot.className="dot"; dot.textContent="•"; dot.draggable=true;
-  dot.title="Drag to another box";
+  /* The bullet is both a drag handle (mouse) and a button that opens a move
+     menu (touch, keyboard). HTML5 drag events never fire on a touchscreen, so
+     without the menu there is no way to move a point on a phone. */
+  const dot=document.createElement("button");
+  dot.className="dot"; dot.type="button"; dot.textContent="•"; dot.draggable=true;
+  dot.title="Drag to move, or click to reorder";
+  dot.setAttribute("aria-label","Move this point");
   dot.addEventListener("dragstart",e=>{
     e.dataTransfer.setData("text/plain", JSON.stringify({from:key,id:item.id}));
     e.dataTransfer.effectAllowed="move";
     row.classList.add("drag");
   });
   dot.addEventListener("dragend",()=>row.classList.remove("drag"));
+  dot.addEventListener("click",e=>{ e.stopPropagation(); openMoveMenu(dot,key,item.id); });
 
   const ta=document.createElement("textarea");
   ta.rows=1; ta.value=item.text; ta.placeholder="…";
-  ta.addEventListener("input",()=>{ item.text=ta.value; grow(ta); save(); el("meta").textContent=filledCount()+" of 9 boxes filled"; });
+
+  /* The printed page renders this twin rather than the textarea, so that a
+     point is never taller than the box thinks it is. Hidden on screen. */
+  const ptext=document.createElement("span");
+  ptext.className="ptext"; ptext.setAttribute("aria-hidden","true");
+  ptext.textContent=item.text.trim();
+
+  ta.addEventListener("input",()=>{
+    item.text=ta.value; ptext.textContent=ta.value.trim();
+    grow(ta); save(); el("meta").textContent=filledCount()+" of 9 boxes filled";
+  });
   ta.addEventListener("keydown",e=>{
     if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); addItem(key,item.id); }
     else if(e.key==="Backspace" && ta.value===""){ e.preventDefault(); removeItem(key,item.id,true); }
     else if(e.key==="Escape"){ ta.blur(); }
+    else if((e.key==="ArrowUp"||e.key==="ArrowDown") && (e.altKey||e.metaKey)){
+      e.preventDefault();
+      const arr=active().blocks[key], i=arr.findIndex(x=>x.id===item.id);
+      moveItem(key,item.id,key, e.key==="ArrowUp" ? i-1 : i+2);
+      focusItem(key,item.id);
+    }
   });
 
   const kill=document.createElement("button");
@@ -478,7 +713,8 @@ function itemNode(key,item){
   kill.setAttribute("aria-label","Delete this point");
   kill.onclick=()=>removeItem(key,item.id);
 
-  row.append(dot,ta,kill);
+  row.append(dot,ta,ptext,kill);
+  wireItemDrop(row,key,index);
   requestAnimationFrame(()=>grow(ta));
   return row;
 }
@@ -498,10 +734,13 @@ function removeItem(key,id,focusPrev){
   const arr=active().blocks[key];
   const i=arr.findIndex(x=>x.id===id);
   if(i<0) return;
+  const had = arr[i].text.trim().length>0;
+  if(had) snapshot("deleting a point");
   arr.splice(i,1);
   save(); renderGrid(); applyGuide();
   el("meta").textContent=filledCount()+" of 9 boxes filled";
   if(focusPrev && arr[i-1]) focusItem(key,arr[i-1].id);
+  if(had) toast("Point deleted.", "Undo", undo);
 }
 
 function focusItem(key,id){
@@ -509,6 +748,38 @@ function focusItem(key,id){
   if(node){ node.focus(); node.selectionStart=node.value.length; }
 }
 
+/* ============================ moving points ============================ */
+/* One primitive behind every path: drag between boxes, drag within a box to
+   reorder, the move menu, and Alt+Arrow. toIndex is a slot in the destination
+   list; null means "the end". */
+
+function moveItem(fromKey,id,toKey,toIndex){
+  const src=active().blocks[fromKey];
+  const i=src.findIndex(x=>x.id===id);
+  if(i<0) return false;
+  const dst=active().blocks[toKey];
+  let idx = (toIndex==null) ? dst.length : toIndex;
+  if(fromKey===toKey){
+    if(idx===i || idx===i+1) return false;      // dropped back where it started
+    if(idx<0 || idx>dst.length) return false;   // already at an end
+  }
+  snapshot("moving a point");
+  const [it]=src.splice(i,1);
+  if(fromKey===toKey && i<idx) idx--;
+  dst.splice(Math.max(0,Math.min(idx,dst.length)),0,it);
+  save(); renderGrid(); applyGuide();
+  el("meta").textContent=filledCount()+" of 9 boxes filled";
+  return true;
+}
+
+function readDrag(e){
+  try{
+    const d=JSON.parse(e.dataTransfer.getData("text/plain"));
+    return (d && d.id && d.from) ? d : null;
+  }catch(_){ return null; }
+}
+
+/* Whole box: append to the end. */
 function wireDrop(node,key){
   node.addEventListener("dragover",e=>{
     e.preventDefault(); e.stopPropagation();
@@ -517,13 +788,85 @@ function wireDrop(node,key){
   node.addEventListener("dragleave",e=>{ if(!node.contains(e.relatedTarget)) node.classList.remove("dropping"); });
   node.addEventListener("drop",e=>{
     e.preventDefault(); e.stopPropagation(); node.classList.remove("dropping");
-    let data; try{ data=JSON.parse(e.dataTransfer.getData("text/plain")); }catch(_){ return; }
-    if(!data || data.from===key) return;
-    const src=active().blocks[data.from], i=src.findIndex(x=>x.id===data.id);
-    if(i<0) return;
-    active().blocks[key].push(src.splice(i,1)[0]);
-    save(); renderGrid(); applyGuide();
+    const data=readDrag(e);
+    if(data) moveItem(data.from, data.id, key, null);
   });
+}
+
+/* A single point: insert above or below it, depending on which half you're over. */
+function wireItemDrop(row,key,index){
+  row.addEventListener("dragover",e=>{
+    e.preventDefault(); e.stopPropagation();
+    e.dataTransfer.dropEffect="move";
+    const r=row.getBoundingClientRect(), after = e.clientY > r.top + r.height/2;
+    row.classList.toggle("drop-after", after);
+    row.classList.toggle("drop-before", !after);
+  });
+  row.addEventListener("dragleave",e=>{
+    if(!row.contains(e.relatedTarget)) row.classList.remove("drop-before","drop-after");
+  });
+  row.addEventListener("drop",e=>{
+    e.preventDefault(); e.stopPropagation();
+    const after=row.classList.contains("drop-after");
+    row.classList.remove("drop-before","drop-after");
+    const box=row.closest(".block,.sub");
+    if(box) box.classList.remove("dropping");
+    const data=readDrag(e);
+    if(data) moveItem(data.from, data.id, key, index + (after?1:0));
+  });
+}
+
+/* Destinations listed in fill order, matching the guide and the footer. */
+const MOVE_ORDER = STEPS.reduce((a,s)=>a.concat(s.keys),[]);
+let openMenu=null;
+
+function closeMoveMenu(){
+  if(openMenu){ openMenu.remove(); openMenu=null; }
+}
+
+function openMoveMenu(anchor,key,id){
+  closeMoveMenu();
+  const arr=active().blocks[key], i=arr.findIndex(x=>x.id===id);
+  const menu=document.createElement("div");
+  menu.className="movemenu";
+  menu.setAttribute("role","menu");
+
+  const row=(label,disabled,fn,cls)=>{
+    const b=document.createElement("button");
+    b.type="button"; b.disabled=!!disabled; b.setAttribute("role","menuitem");
+    if(cls) b.className=cls;
+    if(typeof label==="string") b.textContent=label; else b.append(...label);
+    b.onclick=()=>{ closeMoveMenu(); fn(); };
+    menu.appendChild(b);
+    return b;
+  };
+  const label=t=>{ const d=document.createElement("div"); d.className="mlabel"; d.textContent=t; menu.appendChild(d); };
+
+  label("Reorder");
+  row("Move up", i<=0, ()=>{ moveItem(key,id,key,i-1); focusItem(key,id); });
+  row("Move down", i>=arr.length-1, ()=>{ moveItem(key,id,key,i+2); focusItem(key,id); });
+  menu.appendChild(document.createElement("hr"));
+  label("Move to");
+  MOVE_ORDER.forEach(k=>{
+    if(k===key) return;
+    const d=BY_KEY[k];
+    const parts=[];
+    if(d.n){ const n=document.createElement("b"); n.textContent=d.n; parts.push(n); }
+    parts.push(document.createTextNode(d.t));
+    row(parts, false, ()=>{ moveItem(key,id,k,null); focusItem(k,id); }, d.n ? "" : "nest");
+  });
+
+  document.body.appendChild(menu);
+  const r=anchor.getBoundingClientRect();
+  const w=menu.offsetWidth, h=menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+  menu.style.top  = Math.max(8, Math.min(r.bottom + 4, innerHeight - h - 8)) + "px";
+  openMenu=menu;
+
+  menu.addEventListener("click",e=>e.stopPropagation());
+  menu.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeMoveMenu(); anchor.focus(); } });
+  const first=menu.querySelector("button:not(:disabled)");
+  if(first) first.focus();
 }
 
 /* ============================ guide mode ============================ */
@@ -532,12 +875,14 @@ el("guideBtn").onclick=()=>{
   guiding=!guiding;
   el("guideBtn").setAttribute("aria-pressed", String(guiding));
   document.body.classList.toggle("guiding", guiding);
-  applyGuide();
+  applyGuide(guiding);
 };
-el("gPrev").onclick=()=>{ step=(step+STEPS.length-1)%STEPS.length; applyGuide(); };
-el("gNext").onclick=()=>{ step=(step+1)%STEPS.length; applyGuide(); };
+el("gPrev").onclick=()=>{ step=(step+STEPS.length-1)%STEPS.length; applyGuide(true); };
+el("gNext").onclick=()=>{ step=(step+1)%STEPS.length; applyGuide(true); };
 
-function applyGuide(){
+const motionOK = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function applyGuide(jump){
   const s=STEPS[step];
   el("gNum").textContent=s.n;
   el("gStep").textContent=s.n+" of 9";
@@ -548,6 +893,19 @@ function applyGuide(){
     b.classList.toggle("dim", guiding && !on);
     b.classList.toggle("spot", guiding && on);
   });
+  if(guiding && jump) goToStep(s);
+}
+
+/* Dimming a box the reader can't see does nothing: on a filled canvas the next
+   step is often well below the fold. Put the cursor in the box, then bring it
+   on screen. addItem() re-renders, so the box is looked up after that. */
+function goToStep(s){
+  const key=s.keys[0];
+  const arr=active().blocks[key];
+  if(!arr.length) addItem(key);                    // addItem focuses the new point
+  else focusItem(key, (arr.find(it=>!it.text.trim()) || arr[arr.length-1]).id);
+  const box=document.querySelector('.block[data-key="'+key+'"]');
+  if(box) box.scrollIntoView({behavior: motionOK() ? "smooth" : "auto", block:"center"});
 }
 
 /* ============================ shared export layout ============================ */
@@ -634,16 +992,126 @@ async function exportPptx(){
   return await pptx.write({outputType:"blob"});
 }
 
-/* ============================ PNG ============================ */
+/* ============================ fitting the printed page ============================ */
+/* The print grid is fixed inches, so a box holding more than its printed height
+   used to clip — points silently vanished. The text twin above fixes the common
+   case with no JS at all; this shrinks the type in a box that is still too full,
+   the same bargain the PNG and SVG writers make.
+
+   Judging the fit needs the real print geometry, which the screen never shows:
+   so turn the print stylesheet on, pin the sheet to paper width, measure, and
+   turn it back off. That happens in one synchronous block, so no intermediate
+   state is ever painted. If any part of it fails, printing still behaves exactly
+   as the stylesheet alone says. */
+
+const PRINT_PAGE_W = 10.2;   // letter landscape less 0.4in margins; A4 is wider, so this is the tight case
+const PRINT_PT     = 8;      // must match .ptext in @media print
+const PRINT_MIN_PT = 5;
+
+let printTight = [];
+
+function printRule(){
+  for(const sheet of document.styleSheets){
+    let rules; try{ rules=sheet.cssRules; }catch(_){ continue; }   // cross-origin sheets throw
+    for(const r of rules){
+      if(r.type===CSSRule.MEDIA_RULE && (r.conditionText||r.media.mediaText)==="print") return r;
+    }
+  }
+  return null;
+}
+
+const overflows = list => list.scrollHeight > list.clientHeight + 1;
+
+function fitList(list){
+  list.style.removeProperty("--pfs");
+  if(!overflows(list)) return true;
+  for(let pt=PRINT_PT-0.25; pt>=PRINT_MIN_PT; pt-=0.25){
+    list.style.setProperty("--pfs", pt.toFixed(2)+"pt");
+    if(!overflows(list)) return true;
+  }
+  return false;                                    // too full even at the floor
+}
+
+function clearPrintFit(){
+  document.querySelectorAll("[data-list]").forEach(l=>l.style.removeProperty("--pfs"));
+}
+
+function fitPrint(){
+  const rule=printRule();
+  if(!rule) return;
+  const shell=document.querySelector(".shell");
+  const media=rule.media.mediaText, width=shell.style.width;
+  printTight=[];
+  try{
+    rule.media.mediaText="all";
+    shell.style.width=PRINT_PAGE_W+"in";
+    /* A nested box is sized by its content, so it has to settle before the box
+       above it can know how much room is left. */
+    [...document.querySelectorAll("[data-list]")]
+      .sort((a,b)=>(a.closest(".sub")?0:1)-(b.closest(".sub")?0:1))
+      .forEach(l=>{ if(!fitList(l)) printTight.push(BY_KEY[l.dataset.list].t); });
+  }catch(err){
+    clearPrintFit();
+  }finally{
+    rule.media.mediaText=media;
+    shell.style.width=width;
+  }
+}
+
+window.addEventListener("beforeprint", fitPrint);
+
+/* ============================ raster + vector ============================ */
+/* PNG and SVG are drawn from the same layout() and the same text fitter, so a
+   canvas looks identical however you export it. PPI is the base resolution;
+   exportPng takes a multiplier on top of it. */
 
 const PPI=180;
 
-async function exportPng(){
+function wrapLines(ctx,text,maxW){
+  const out=[]; let line="";
+  text.split(/\s+/).forEach(w=>{
+    /* A single token wider than the box — a pasted URL, say — has no space to
+       break at, so break it by character rather than let it bleed across the
+       box border. */
+    while(w && ctx.measureText(w).width>maxW){
+      if(line){ out.push(line); line=""; }
+      let cut=1;
+      while(cut<w.length && ctx.measureText(w.slice(0,cut+1)).width<=maxW) cut++;
+      out.push(w.slice(0,cut));
+      w=w.slice(cut);
+    }
+    if(!w) return;
+    const test = line ? line+" "+w : w;
+    if(ctx.measureText(test).width>maxW && line){ out.push(line); line=w; }
+    else line=test;
+  });
+  if(line) out.push(line);
+  return out.length?out:[""];
+}
+
+/* Shrink until the points fit the box, or until they'd be too small to read.
+   `unit` converts inches to the caller's pixel scale. */
+function fitText(ctx, lines, maxW, availH, unit){
+  const chars=lines.join(" ").length;
+  let size = chars>620?unit(0.085) : chars>420?unit(0.095) : chars>240?unit(0.105) : unit(0.115);
+  const floor=unit(0.055);
+  for(let attempt=0;;attempt++){
+    const lh=size*1.42;
+    ctx.font='400 '+size.toFixed(1)+'px "Public Sans", sans-serif';
+    const wrapped=[];
+    lines.forEach(t=>wrapLines(ctx,t,maxW).forEach((l,i)=>wrapped.push({l,first:i===0})));
+    if(wrapped.length*lh<=availH || size<=floor || attempt>=8) return {size,lh,wrapped};
+    size*=0.9;
+  }
+}
+
+async function exportPng(scale){
   await (document.fonts && document.fonts.ready);
+  const S=PPI*(scale||1);
   const cv=document.createElement("canvas");
-  cv.width=Math.round(SLIDE_W*PPI); cv.height=Math.round(SLIDE_H*PPI);
+  cv.width=Math.round(SLIDE_W*S); cv.height=Math.round(SLIDE_H*S);
   const c=cv.getContext("2d");
-  const px=v=>v*PPI;
+  const px=v=>v*S;
 
   c.fillStyle="#FCFBF7"; c.fillRect(0,0,cv.width,cv.height);
 
@@ -668,7 +1136,7 @@ async function exportPng(){
 
     const meta=labelOf(r.key)||{};
     const padX=px(0.11);
-    let cursor=Y+px(r.sub?0.20:0.23);
+    const cursor=Y+px(r.sub?0.20:0.23);
     const titleSize=px(r.sub?0.105:0.12);
     let tx=X+padX;
     if(meta.num){
@@ -685,46 +1153,79 @@ async function exportPng(){
     if(!lines.length) return;
     const maxW=W-padX*2-px(0.10);
     const bottom=Y+H-px(0.10);
-    const chars=lines.join(" ").length;
-    let size = chars>620?px(0.085) : chars>420?px(0.095) : chars>240?px(0.105) : px(0.115);
+    const fit=fitText(c, lines, maxW, bottom-cursor-px(0.13), px);
 
-    for(let attempt=0; attempt<9; attempt++){
-      const lh=size*1.42;
-      const wrapped=[];
-      c.font='400 '+size.toFixed(1)+'px "Public Sans", sans-serif';
-      lines.forEach(t=>wrapLines(c,t,maxW).forEach((l,i)=>wrapped.push({l,first:i===0})));
-      const total=cursor+px(0.13)+wrapped.length*lh;
-      if(total<=bottom || size<=px(0.055)){
-        let y=cursor+px(0.15)+size;
-        wrapped.forEach(w=>{
-          if(y>bottom+lh) return;
-          c.fillStyle="#2A322F";
-          if(w.first){
-            c.fillStyle="#8C938D";
-            c.fillText("—", X+padX, y);
-            c.fillStyle="#2A322F";
-          }
-          c.fillText(w.l, X+padX+px(0.14), y);
-          y+=lh;
-        });
-        break;
+    c.font='400 '+fit.size.toFixed(1)+'px "Public Sans", sans-serif';
+    let y=cursor+px(0.15)+fit.size;
+    fit.wrapped.forEach(w=>{
+      if(y>bottom+fit.lh) return;
+      if(w.first){
+        c.fillStyle="#8C938D";
+        c.fillText("—", X+padX, y);
       }
-      size*=0.9;
-    }
+      c.fillStyle="#2A322F";
+      c.fillText(w.l, X+padX+px(0.14), y);
+      y+=fit.lh;
+    });
   });
 
   return await new Promise(res=>cv.toBlob(res,"image/png"));
 }
 
-function wrapLines(ctx,text,maxW){
-  const words=text.split(/\s+/), out=[]; let line="";
-  words.forEach(w=>{
-    const test = line ? line+" "+w : w;
-    if(ctx.measureText(test).width>maxW && line){ out.push(line); line=w; }
-    else line=test;
+/* SVG: same geometry, but resolution-independent, so it holds up on a poster.
+   Line breaks are measured here rather than left to the renderer, which has no
+   automatic wrapping. */
+async function exportSvg(){
+  await (document.fonts && document.fonts.ready);
+  const S=PPI, W=Math.round(SLIDE_W*S), H=Math.round(SLIDE_H*S);
+  const px=v=>v*S;
+  const mc=document.createElement("canvas").getContext("2d");   // measuring only
+  const esc=t=>String(t).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+  const SANS="Public Sans, Helvetica, Arial, sans-serif";
+  const DISP="Bricolage Grotesque, Georgia, serif";
+  const n=v=>v.toFixed(1);
+  const o=[];
+
+  o.push('<?xml version="1.0" encoding="UTF-8"?>');
+  o.push('<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">');
+  o.push('<title>'+esc(active().name||"Lean Canvas")+'</title>');
+  o.push('<rect width="'+W+'" height="'+H+'" fill="#FCFBF7"/>');
+  o.push('<text x="'+n(px(PAD))+'" y="'+n(px(0.62))+'" font-family="'+DISP+'" font-weight="700" font-size="'+n(px(0.24))+'" fill="#1A211F">'+esc(active().name||"Untitled canvas")+'</text>');
+  o.push('<text x="'+n(px(SLIDE_W-PAD))+'" y="'+n(px(0.60))+'" text-anchor="end" font-family="'+SANS+'" font-size="'+n(px(0.115))+'" fill="#6E766F">'+esc("Lean Canvas · "+stampDate())+'</text>');
+
+  layout().forEach(r=>{
+    const X=px(r.x), Y=px(r.y), Wd=px(r.w), Ht=px(r.h);
+    const dash = r.sub ? ' stroke-dasharray="'+n(px(0.05))+','+n(px(0.035))+'"' : '';
+    o.push('<rect x="'+n(X)+'" y="'+n(Y)+'" width="'+n(Wd)+'" height="'+n(Ht)+'" fill="'+(r.sub?"#F5F3EA":"#FCFBF7")+
+           '" stroke="#D4D1C4" stroke-width="'+n(Math.max(1,px(0.008)))+'"'+dash+'/>');
+
+    const meta=labelOf(r.key)||{};
+    const padX=px(0.11);
+    const cursor=Y+px(r.sub?0.20:0.23);
+    const titleSize=px(r.sub?0.105:0.12);
+    let head='<text x="'+n(X+padX)+'" y="'+n(cursor)+'" font-family="'+DISP+'" font-size="'+n(titleSize)+'">';
+    if(meta.num) head+='<tspan fill="#C07C08" font-weight="800">'+meta.num+'</tspan>'+
+                      '<tspan fill="#1A211F" font-weight="700" dx="'+n(px(0.075))+'">'+esc(meta.title||"")+'</tspan>';
+    else head+='<tspan fill="#1A211F" font-weight="700">'+esc(meta.title||"")+'</tspan>';
+    o.push(head+'</text>');
+
+    const lines=textOf(r.key);
+    if(!lines.length) return;
+    const maxW=Wd-padX*2-px(0.10);
+    const bottom=Y+Ht-px(0.10);
+    const fit=fitText(mc, lines, maxW, bottom-cursor-px(0.13), px);
+
+    let y=cursor+px(0.15)+fit.size;
+    fit.wrapped.forEach(w=>{
+      if(y>bottom+fit.lh) return;
+      if(w.first) o.push('<text x="'+n(X+padX)+'" y="'+n(y)+'" font-family="'+SANS+'" font-size="'+n(fit.size)+'" fill="#8C938D">—</text>');
+      o.push('<text x="'+n(X+padX+px(0.14))+'" y="'+n(y)+'" font-family="'+SANS+'" font-size="'+n(fit.size)+'" fill="#2A322F">'+esc(w.l)+'</text>');
+      y+=fit.lh;
+    });
   });
-  if(line) out.push(line);
-  return out.length?out:[""];
+
+  o.push('</svg>');
+  return o.join("\n");
 }
 
 /* ============================ text + json ============================ */
@@ -763,14 +1264,14 @@ downloadsReady.then(d=>{
 
 function markSavingUnavailable(){
   const m=el("exportMenu");
-  m.querySelectorAll('[data-x="pptx"],[data-x="png"],[data-x="json"]').forEach(b=>{
+  m.querySelectorAll('[data-x="pptx"],[data-x="png"],[data-x="png2"],[data-x="svg"],[data-x="json"]').forEach(b=>{
     b.disabled=true; b.style.opacity=".45"; b.style.cursor="default";
   });
   if(m.querySelector(".nosave")) return;
   const note=document.createElement("small");
   note.className="nosave";
   note.style.cssText="display:block;padding:8px 10px;color:var(--chrome-dim)";
-  note.textContent="File saving isn't available in this view. Copy as text still works.";
+  note.textContent="File saving isn't available in this view. Print and Copy as text still work.";
   m.appendChild(note);
 }
 
@@ -779,9 +1280,9 @@ const MIME={
   png:"image/png", json:"application/json", txt:"text/plain", svg:"image/svg+xml"
 };
 
-function safeName(ext){
+function safeName(ext, suffix){
   const base=(active().name||"lean-canvas").replace(/[^\w\d\- ]+/g,"").trim().replace(/\s+/g,"-").toLowerCase()||"lean-canvas";
-  return base+"."+ext;
+  return base+(suffix||"")+"."+ext;
 }
 
 /* Standalone path: object URL + synthetic anchor click. */
@@ -828,9 +1329,30 @@ el("exportBtn").onclick=e=>{
   m.hidden=!open;
   el("exportBtn").setAttribute("aria-expanded",String(open));
 };
-document.addEventListener("click",()=>{
+function closeMenus(){
   el("exportMenu").hidden=true;
   el("exportBtn").setAttribute("aria-expanded","false");
+  closeMoveMenu();
+}
+document.addEventListener("click",closeMenus);
+/* The move menu is anchored to a bullet in fixed coordinates, so a page scroll
+   would leave it stranded. Scrolling inside the menu itself is how you reach
+   the boxes at the bottom of the list, so that one must not close it. */
+window.addEventListener("scroll",e=>{
+  if(openMenu && e.target instanceof Node && openMenu.contains(e.target)) return;
+  closeMoveMenu();
+},true);
+
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){ closeMenus(); return; }
+  if((e.key==="z"||e.key==="Z") && (e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey){
+    /* Inside a field, leave undo to the browser so Ctrl+Z still walks back
+       through what was typed there. */
+    const t=e.target;
+    if(t && (t.tagName==="TEXTAREA" || t.tagName==="INPUT")) return;
+    e.preventDefault();
+    undo();
+  }
 });
 el("exportMenu").addEventListener("click",async e=>{
   const btn=e.target.closest("button[data-x]");
@@ -838,8 +1360,16 @@ el("exportMenu").addEventListener("click",async e=>{
   el("exportMenu").hidden=true;
   const kind=btn.dataset.x;
   try{
+    if(kind==="print"){
+      window.print();
+      /* beforeprint has run by now, so we know whether anything had to be cut. */
+      if(printTight.length) toast("Too full to fit the page even at the smallest type: "+printTight.join(", ")+".");
+      return;
+    }
     if(kind==="pptx"){ toast("Building the slide…"); await saveFile(safeName("pptx"), await exportPptx(), "Slide saved."); }
-    if(kind==="png"){ toast("Drawing the image…"); await saveFile(safeName("png"), await exportPng(), "Image saved."); }
+    if(kind==="png"){ toast("Drawing the image…"); await saveFile(safeName("png"), await exportPng(1), "Image saved."); }
+    if(kind==="png2"){ toast("Drawing the large image…"); await saveFile(safeName("png","-2x"), await exportPng(2), "Image saved."); }
+    if(kind==="svg"){ toast("Drawing the vector…"); await saveFile(safeName("svg"), await exportSvg(), "Vector image saved."); }
     if(kind==="json"){ await saveFile(safeName("json"), JSON.stringify(state,null,2), "Canvas file saved."); }
     if(kind==="clip"){
       const text=asText();
@@ -864,24 +1394,41 @@ el("exportMenu").addEventListener("click",async e=>{
   }
 });
 
+el("exampleBtn").onclick=()=>loadExample();
+
 el("importBtn").onclick=()=>el("fileIn").click();
 el("fileIn").addEventListener("change",async e=>{
   const f=e.target.files[0]; if(!f) return;
   try{
     const data=JSON.parse(await f.text());
     const incoming = Array.isArray(data.canvases) ? data.canvases : (data.blocks ? [data] : null);
-    if(!incoming) throw new Error("no canvases");
-    incoming.forEach(c=>{
-      const fresh=blankCanvas(c.name||"Imported canvas");
+    if(!incoming || !incoming.length) throw new Error("no canvases");
+
+    const fresh = incoming.map(c=>{
+      const out=blankCanvas(c.name||"Imported canvas");
       ALL_KEYS.forEach(k=>{
         if(Array.isArray(c.blocks && c.blocks[k]))
-          fresh.blocks[k]=c.blocks[k].filter(i=>i&&typeof i.text==="string").map(i=>({id:uid(),text:i.text}));
+          out.blocks[k]=c.blocks[k].filter(i=>i&&typeof i.text==="string").map(i=>({id:uid(),text:i.text}));
       });
-      state.canvases.push(fresh);
-      state.activeId=fresh.id;
+      return out;
     });
+
+    /* Importing your own backup used to silently double every canvas. Only ask
+       when there is work that replacing would actually drop. */
+    let replace=true;
+    if(state.canvases.some(hasContent)){
+      replace = confirm(
+        "This file holds "+fresh.length+(fresh.length===1?" canvas.":" canvases.")+"\n\n"+
+        "OK — replace what's open now\n"+
+        "Cancel — add alongside what's open"
+      );
+    }
+    snapshot("importing");
+    if(replace) state.canvases = fresh;
+    else fresh.forEach(c=>state.canvases.push(c));
+    state.activeId = fresh[0].id;
     save(); render();
-    toast("Imported "+incoming.length+(incoming.length===1?" canvas.":" canvases."));
+    toast("Imported "+fresh.length+(fresh.length===1?" canvas.":" canvases."), "Undo", undo);
   }catch(err){
     toast("That file isn't a canvas export.");
   }
@@ -891,11 +1438,21 @@ el("fileIn").addEventListener("change",async e=>{
 el("title").addEventListener("input",e=>{ active().name=e.target.value; save(); renderTabs(); });
 
 let toastTimer=null;
-function toast(msg){
+function toast(msg, actionLabel, onAction){
   const t=el("toast");
-  t.textContent=msg; t.hidden=false;
+  t.textContent="";
+  const span=document.createElement("span");
+  span.textContent=msg;
+  t.appendChild(span);
+  if(actionLabel && onAction){
+    const b=document.createElement("button");
+    b.type="button"; b.textContent=actionLabel;
+    b.onclick=()=>{ t.hidden=true; onAction(); };
+    t.appendChild(b);
+  }
+  t.hidden=false;
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>t.hidden=true, 2600);
+  toastTimer=setTimeout(()=>t.hidden=true, actionLabel ? 6500 : 2600);
 }
 
 window.addEventListener("resize",()=>{
